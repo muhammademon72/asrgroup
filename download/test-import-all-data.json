@@ -1,0 +1,56 @@
+{
+  "exportedAt": "2026-10-29T10:00:00.000Z",
+  "app": "ASR GROUP — Equipment Requisition System",
+  "counts": {
+    "requisitions": 1,
+    "users": 1,
+    "options": 1
+  },
+  "requisitions": [
+    {
+      "date": "29/10/2026",
+      "organizationName": "ASR GROUP",
+      "department": "Information and Technology Department",
+      "address": "Head Office : Shahid Janani Jahanara Imam Sharani, Elephant Road Dhaka -1205, Bangladesh",
+      "applicantName": "Data Import Test",
+      "applicantDepartment": "Accounts",
+      "employeeId": "DIT-001",
+      "branchName": "Anchor Enterprise",
+      "applicantAddress": "Elephant Road",
+      "contact": "01700000000",
+      "category": "Others Accessories",
+      "reason": "Testing data import functionality",
+      "totalAmount": 1,
+      "status": "Draft",
+      "items": [
+        {
+          "sl": 1,
+          "equipmentName": "Test Item",
+          "description": "Import test",
+          "qty": 1,
+          "condition": "New",
+          "approxPrice": 1,
+          "selected": true
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "name": "Data Import Test User",
+      "email": "dataimporttest@asrgroup.test",
+      "password": "testpass123",
+      "phone": "01700000000",
+      "employeeId": "DIT-USER-001",
+      "department": "Information Technology",
+      "branch": "Head Office",
+      "role": "User",
+      "status": "Active"
+    }
+  ],
+  "options": [
+    { "type": "department", "value": "Test Import Dept" },
+    { "type": "branch", "value": "Test Import Branch" },
+    { "type": "address", "value": "Test Import Address" }
+  ]
+}
