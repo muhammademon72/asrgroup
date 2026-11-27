@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Loader2, Eye, EyeOff, LogIn, UserPlus, AlertCircle } from "lucide-react";
+import { Loader2, Eye, EyeOff, LogIn, UserPlus, AlertCircle, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,7 +64,7 @@ interface LoginPageProps {
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
   const { toast } = useToast();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [branch, setBranch] = useState("");
@@ -194,6 +194,60 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     }
   };
 
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!email.trim() || !employeeId.trim() || !password.trim() || !confirmPassword.trim()) {
+      const msg = "All fields are required";
+      setError(msg);
+      toast({ title: "Validation", description: msg, variant: "destructive" });
+      return;
+    }
+    if (password.length < 4) {
+      const msg = "New password must be at least 4 characters";
+      setError(msg);
+      toast({ title: "Validation", description: msg, variant: "destructive" });
+      return;
+    }
+    if (password !== confirmPassword) {
+      const msg = "Passwords do not match";
+      setError(msg);
+      toast({ title: "Validation", description: msg, variant: "destructive" });
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          employeeId: employeeId.trim(),
+          newPassword: password,
+          confirmPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Could not reset password";
+        setError(msg);
+        toast({ title: "Reset Failed", description: msg, variant: "destructive" });
+        return;
+      }
+      toast({ title: "Password Reset!", description: "You can now sign in with your new password." });
+      setMode("login");
+      setEmployeeId("");
+      setPassword("");
+      setConfirmPassword("");
+    } catch {
+      const msg = "Connection failed. Please try again.";
+      setError(msg);
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const switchMode = () => {
     setMode(mode === "login" ? "signup" : "login");
     setName("");
@@ -216,7 +270,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             {/* Brand header inside card */}
             <div className="text-center mb-5">
               <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center mx-auto mb-2 shadow-lg">
-                {mode === "login" ? <LogIn className="w-7 h-7 text-white" /> : <UserPlus className="w-7 h-7 text-white" />}
+                {mode === "login" ? <LogIn className="w-7 h-7 text-white" /> : mode === "signup" ? <UserPlus className="w-7 h-7 text-white" /> : <KeyRound className="w-7 h-7 text-white" />}
               </div>
               <h1 className="text-xl font-bold text-slate-800">ASR GROUP</h1>
               <p className="text-xs text-slate-500 mt-1">Equipment Requisition System</p>
@@ -249,6 +303,13 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   )}
                 </form>
 
+                {/* Forgot Password */}
+                <div className="mt-4 text-center">
+                  <button type="button" onClick={() => { setMode("forgot"); setError(""); setPassword(""); setConfirmPassword(""); }} className="text-sm font-medium text-slate-600 hover:text-slate-800 inline-flex items-center gap-1">
+                    <KeyRound className="w-3.5 h-3.5" /> Forgot Password?
+                  </button>
+                </div>
+
                 {/* Switch to Sign Up */}
                 <div className="mt-6 text-center">
                   <p className="text-sm text-slate-500">Don&apos;t have an account?</p>
@@ -259,7 +320,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
                 {/* Default credentials hint - hidden for security */}
               </>
-            ) : (
+            ) : mode === "signup" ? (
               <>
                 <form onSubmit={handleSignUp} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Full Name — full width */}
@@ -345,6 +406,56 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                 {/* Info note */}
                 <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
                   <p className="text-xs text-blue-600">New accounts are created with <span className="font-semibold">User</span> role. Contact an admin to upgrade your role.</p>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Forgot / Reset Password form */}
+                <form onSubmit={handleResetPassword} className="space-y-4">
+                  <div className="p-3 bg-amber-50 rounded-lg border border-amber-200">
+                    <p className="text-xs text-amber-700">
+                      Verify your identity with your <span className="font-semibold">Email</span> and <span className="font-semibold">Employee ID</span>, then set a new password.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-slate-600 mb-1.5 block">Email Address</label>
+                    <Input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} placeholder="your.email@asrgroup.com" className="h-10" autoComplete="email" autoFocus />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-slate-600 mb-1.5 block">Employee ID</label>
+                    <Input type="text" value={employeeId} onChange={(e) => { setEmployeeId(e.target.value.toUpperCase()); setError(""); }} placeholder="e.g. ASRG19890019" className="h-10 uppercase" autoCapitalize="characters" />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-slate-600 mb-1.5 block">New Password</label>
+                    <div className="relative">
+                      <Input type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} placeholder="At least 4 characters" className="h-10 pr-10" autoComplete="new-password" />
+                      <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-slate-600 mb-1.5 block">Confirm New Password</label>
+                    <Input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }} placeholder="Re-enter new password" className="h-10" autoComplete="new-password" />
+                  </div>
+                  <Button type="submit" disabled={loading} className="w-full h-10 bg-slate-800 hover:bg-slate-700 text-base font-medium gap-2">
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                    {loading ? "Resetting..." : "Reset Password"}
+                  </Button>
+                  {error && (
+                    <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5" role="alert">
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                      <p className="text-sm font-medium text-red-700">{error}</p>
+                    </div>
+                  )}
+                </form>
+
+                {/* Back to Sign In */}
+                <div className="mt-6 text-center">
+                  <p className="text-sm text-slate-500">Remembered your password?</p>
+                  <button onClick={() => { setMode("login"); setPassword(""); setConfirmPassword(""); setEmployeeId(""); setError(""); }} className="text-sm font-semibold text-slate-800 hover:text-slate-600 mt-1 inline-flex items-center gap-1">
+                    <LogIn className="w-3.5 h-3.5" /> Sign In
+                  </button>
                 </div>
               </>
             )}
