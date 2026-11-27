@@ -56,6 +56,7 @@ interface RequisitionExport {
   reason: string;
   totalAmount: number;
   status: string;
+  createdByEmail: string;
   items: RequisitionItem[];
 }
 
@@ -152,6 +153,7 @@ export default function DataManagement() {
           reason: r.reason,
           totalAmount: r.totalAmount,
           status: r.status,
+          createdByEmail: r.createdByEmail || "",
           items: (r.items || []).map((it) => ({
             sl: it.sl,
             equipmentName: it.equipmentName,
@@ -242,6 +244,7 @@ export default function DataManagement() {
           reason: r.reason,
           totalAmount: r.totalAmount,
           status: r.status,
+          createdByEmail: r.createdByEmail || "",
           items: (r.items || []).map((it) => ({
             sl: it.sl,
             equipmentName: it.equipmentName,
@@ -398,7 +401,7 @@ export default function DataManagement() {
     let reqCreated = 0,
       reqFailed = 0,
       userCreated = 0,
-      userSkipped = 0,
+      userUpdated = 0,
       userFailed = 0,
       optCreated = 0,
       optSkipped = 0,
@@ -427,6 +430,7 @@ export default function DataManagement() {
                 reason: r.reason || "",
                 totalAmount: r.totalAmount || 0,
                 status: r.status || "Draft",
+                createdByEmail: r.createdByEmail || "",
                 items: r.items || [],
               }),
             });
@@ -438,28 +442,58 @@ export default function DataManagement() {
         }
       }
 
-      // Users
+      // Users — idempotent: update existing (matched by email) or create new.
+      // This makes re-import safe and lets a backup overwrite preserved admin
+      // accounts (e.g. after Delete All, which keeps admins) with the backup's
+      // password/data instead of silently skipping them.
       if (importSection === "all" || importSection === "users") {
+        const existingUsersRes = await fetch("/api/users");
+        const existingUsers: { id: string; email: string }[] = existingUsersRes.ok ? await existingUsersRes.json() : [];
+        const emailToId = new Map<string, string>();
+        for (const eu of existingUsers) {
+          if (eu.email) emailToId.set(eu.email.toLowerCase(), eu.id);
+        }
+
         for (const u of importPreview.users) {
           try {
-            const res = await fetch("/api/users", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                name: u.name,
-                email: u.email,
-                password: u.password || "123456",
-                phone: u.phone || "",
-                employeeId: u.employeeId || "",
-                department: u.department || "",
-                branch: u.branch || "",
-                role: u.role || "User",
-                status: u.status || "Active",
-              }),
-            });
-            if (res.ok) userCreated++;
-            else if (res.status === 500) userSkipped++;
-            else userFailed++;
+            const existingId = u.email ? emailToId.get(u.email.toLowerCase()) : undefined;
+            const res = existingId
+              ? await fetch(`/api/users/${existingId}`, {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    name: u.name,
+                    email: u.email,
+                    ...(u.password ? { password: u.password } : {}),
+                    phone: u.phone || "",
+                    employeeId: u.employeeId || "",
+                    department: u.department || "",
+                    branch: u.branch || "",
+                    role: u.role || "User",
+                    status: u.status || "Active",
+                  }),
+                })
+              : await fetch("/api/users", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    name: u.name,
+                    email: u.email,
+                    password: u.password || "123456",
+                    phone: u.phone || "",
+                    employeeId: u.employeeId || "",
+                    department: u.department || "",
+                    branch: u.branch || "",
+                    role: u.role || "User",
+                    status: u.status || "Active",
+                  }),
+                });
+            if (res.ok) {
+              if (existingId) userUpdated++;
+              else userCreated++;
+            } else {
+              userFailed++;
+            }
           } catch {
             userFailed++;
           }
@@ -491,7 +525,7 @@ export default function DataManagement() {
       if (importSection === "all" || importSection === "requisitions")
         parts.push(`Requisitions: ${reqCreated} created, ${reqFailed} failed`);
       if (importSection === "all" || importSection === "users")
-        parts.push(`Users: ${userCreated} created, ${userSkipped} skipped, ${userFailed} failed`);
+        parts.push(`Users: ${userCreated} created, ${userUpdated} updated, ${userFailed} failed`);
       if (importSection === "all" || importSection === "options")
         parts.push(`Options: ${optCreated} created, ${optSkipped} skipped, ${optFailed} failed`);
 
