@@ -11,6 +11,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -92,6 +93,7 @@ export default function DataManagement() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importPreview, setImportPreview] = useState<AllData | null>(null);
   const [importSection, setImportSection] = useState<ImportSection>("all");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const fileInputAllRef = useRef<HTMLInputElement>(null);
   const fileInputReqRef = useRef<HTMLInputElement>(null);
   const fileInputUserRef = useRef<HTMLInputElement>(null);
@@ -187,6 +189,32 @@ export default function DataManagement() {
       });
     }
     setBusy(null);
+  };
+
+  // ---------- DELETE ALL ----------
+  const deleteAll = async () => {
+    setBusy("delete-all");
+    setDeleteDialogOpen(false);
+    try {
+      const res = await fetch("/api/data/delete-all", { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Delete failed");
+      }
+      toast({
+        title: "All Data Deleted",
+        description: `${data.deleted.requisitions} requisitions, ${data.deleted.options} options, ${data.deleted.users} users removed. Admin accounts preserved so you can still log in.`,
+      });
+      // Reload so every tab reflects the cleared state
+      window.location.reload();
+    } catch (e) {
+      toast({
+        title: "Delete Failed",
+        description: e instanceof Error ? e.message : "Could not delete all data.",
+        variant: "destructive",
+      });
+      setBusy(null);
+    }
   };
 
   const exportRequisitions = async () => {
@@ -595,6 +623,15 @@ export default function DataManagement() {
               >
                 <Upload className="w-4 h-4" /> Import All
               </Button>
+              <Button
+                onClick={() => setDeleteDialogOpen(true)}
+                variant="destructive"
+                disabled={busy !== null}
+                className="gap-2"
+              >
+                {busy === "delete-all" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                Delete All
+              </Button>
               <input
                 ref={fileInputAllRef}
                 type="file"
@@ -822,6 +859,46 @@ export default function DataManagement() {
                 <CheckCircle2 className="w-4 h-4" />
               )}
               Confirm Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete All confirmation */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-700">
+              <AlertCircle className="w-5 h-5" /> Delete All Data?
+            </DialogTitle>
+            <DialogDescription>
+              This permanently deletes <strong>all requisitions</strong>,{" "}
+              <strong>all dropdown options</strong>, and{" "}
+              <strong>all non-admin users</strong>. Admin accounts are preserved
+              so you can still log in. Consider exporting a full backup first.
+              This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={busy !== null}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={deleteAll}
+              disabled={busy !== null}
+              className="gap-2"
+            >
+              {busy === "delete-all" ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Trash2 className="w-4 h-4" />
+              )}
+              Yes, Delete Everything
             </Button>
           </DialogFooter>
         </DialogContent>
