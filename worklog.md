@@ -813,3 +813,58 @@ Stage Summary:
 - One-click "Export All" / "Import All" for full backup/restore
 - Per-section export/import for granular control
 - All data saves directly to Turso
+
+---
+Task ID: 36
+Agent: Main Agent
+Task: Arrange signup page fields like the photo, including a new "Address *" field
+
+Work Log:
+- User provided a photo of a signup form and listed the desired layout:
+    Full Name *          (full width)
+    Branch Name * | Address *
+    Department * | Employee ID *
+    Email Address *      (full width)
+    Password *   | Confirm Password *
+- The signup form previously had 7 fields (no Address). User explicitly wants
+  Address added. Verified the photo with VLM (photo itself has no Address, but
+  user's typed layout includes it — followed the user's typed layout).
+- Backend changes:
+  1. prisma/schema.prisma: added `address String @default("")` to User model
+  2. Ran `prisma db push` for local SQLite
+  3. Wrote scripts/turso-add-user-address.ts and ran it against production Turso
+     (ALTER TABLE User ADD COLUMN address TEXT NOT NULL DEFAULT '') — verified
+     column added, existing users get ''
+  4. Ran `prisma generate` so the client knows the address field
+  5. src/app/api/auth/signup/route.ts: accept `address`, require it in
+     validation, store it in db.user.create
+- Frontend changes (src/components/login-page.tsx):
+  1. Added DEFAULT_ADDRESSES fallback list
+  2. Added `address` state + `addressOptions` state, loaded from
+     /api/dropdown-options?type=address
+  3. Added Address to LoginUser interface (and AuthUser in page.tsx)
+  4. handleSignUp: validate address, send in POST body, reset on success
+  5. switchMode: reset address
+  6. Re-arranged the form grid:
+     - Full Name: sm:col-span-2 (full width)
+     - Branch Name (left) | Address (right)
+     - Department (left) | Employee ID (right)
+     - Email Address: sm:col-span-2 (full width)
+     - Password (left) | Confirm Password (right)
+- Restarted dev server so the regenerated PrismaClient singleton was reloaded
+  (the globalForPrisma cache held the old client without the address arg).
+- E2E verified via agent-browser + VLM:
+  - VLM confirmed screenshot layout matches exactly: Full Name full width,
+    Branch|Address, Department|EmployeeID, Email full width, Pass|ConfirmPass
+  - Filled full signup (incl. Address = "Elephant Road"), submitted ->
+    "Account Created! You can now sign in with your credentials"
+  - Queried users API: address stored = 'Elephant Road'
+  - Login with new account returns address = 'Elephant Road'
+  - Cleaned up test user (HTTP 200 delete)
+- Admin edit (users PUT route) only touches fields in `data`, so address set at
+  signup is preserved through admin edits (not wiped).
+
+Stage Summary:
+- Signup form now has 8 fields arranged in the requested 2-column layout with
+  Full Name and Email full-width. New Address dropdown (DB-managed) added and
+  stored on the User record in both local SQLite and production Turso.

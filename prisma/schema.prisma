@@ -62,6 +62,7 @@ model User {
   employeeId String   @default("")
   department String   @default("")
   branch     String   @default("")
+  address    String   @default("")
   role       String   @default("User")  // "Admin", "Manager", "User"
   status     String   @default("Active") // "Active", "Inactive", "Suspended"
   createdAt  DateTime @default(now())

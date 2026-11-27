@@ -598,6 +598,7 @@ interface AuthUser {
   role: string;
   department: string;
   branch: string;
+  address: string;
   employeeId: string;
   status: string;
 }

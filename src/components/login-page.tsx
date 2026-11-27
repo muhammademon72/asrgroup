@@ -38,6 +38,13 @@ const DEFAULT_DEPARTMENTS = [
   "Legal & Compliance",
   "Business Development",
 ];
+const DEFAULT_ADDRESSES = [
+  "Head Office : Shahid Janani Jahanara Imam Sharani, Elephant Road Dhaka -1205, Bangladesh",
+  "Dhanmondi Office",
+  "Gulshan Office",
+  "Uttara Office",
+  "Chittagong Office",
+];
 
 interface LoginUser {
   id: string;
@@ -46,6 +53,7 @@ interface LoginUser {
   role: string;
   department: string;
   branch: string;
+  address: string;
   employeeId: string;
   status: string;
 }
@@ -62,22 +70,25 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
   const [branch, setBranch] = useState("");
   const [department, setDepartment] = useState("");
   const [employeeId, setEmployeeId] = useState("");
+  const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Dropdown options loaded from DB (admin-managed via Department / Branch tabs)
+  // Dropdown options loaded from DB (admin-managed via Department / Branch / Address tabs)
   const [branchOptions, setBranchOptions] = useState<string[]>(DEFAULT_BRANCHES);
   const [departmentOptions, setDepartmentOptions] = useState<string[]>(DEFAULT_DEPARTMENTS);
+  const [addressOptions, setAddressOptions] = useState<string[]>(DEFAULT_ADDRESSES);
 
   useEffect(() => {
     const loadOptions = async () => {
       try {
-        const [branchRes, deptRes] = await Promise.all([
+        const [branchRes, deptRes, addrRes] = await Promise.all([
           fetch("/api/dropdown-options?type=branch"),
           fetch("/api/dropdown-options?type=department"),
+          fetch("/api/dropdown-options?type=address"),
         ]);
         if (branchRes.ok) {
           const branches: { id: string; value: string }[] = await branchRes.json();
@@ -86,6 +97,10 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
         if (deptRes.ok) {
           const depts: { id: string; value: string }[] = await deptRes.json();
           if (Array.isArray(depts) && depts.length > 0) setDepartmentOptions(depts.map((d) => d.value));
+        }
+        if (addrRes.ok) {
+          const addrs: { id: string; value: string }[] = await addrRes.json();
+          if (Array.isArray(addrs) && addrs.length > 0) setAddressOptions(addrs.map((a) => a.value));
         }
       } catch { /* keep defaults */ }
     };
@@ -129,7 +144,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!name.trim() || !branch.trim() || !department.trim() || !employeeId.trim() || !email.trim() || !password.trim()) {
+    if (!name.trim() || !branch.trim() || !department.trim() || !employeeId.trim() || !address.trim() || !email.trim() || !password.trim()) {
       const msg = "All fields are required";
       setError(msg);
       toast({ title: "Validation", description: msg, variant: "destructive" });
@@ -152,7 +167,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
       const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), branch: branch.trim(), department: department.trim(), employeeId: employeeId.trim(), email: email.trim(), password }),
+        body: JSON.stringify({ name: name.trim(), branch: branch.trim(), department: department.trim(), employeeId: employeeId.trim(), address: address.trim(), email: email.trim(), password }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -167,6 +182,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
       setBranch("");
       setDepartment("");
       setEmployeeId("");
+      setAddress("");
       setPassword("");
       setConfirmPassword("");
     } catch {
@@ -184,6 +200,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     setBranch("");
     setDepartment("");
     setEmployeeId("");
+    setAddress("");
     setPassword("");
     setConfirmPassword("");
     setShowPassword(false);
@@ -245,12 +262,12 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             ) : (
               <>
                 <form onSubmit={handleSignUp} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Full Name */}
-                  <div>
+                  {/* Full Name — full width */}
+                  <div className="sm:col-span-2">
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Full Name *</label>
                     <Input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your full name" className="h-10" autoFocus />
                   </div>
-                  {/* Branch Name */}
+                  {/* Branch Name — left */}
                   <div>
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Branch Name *</label>
                     <Select value={branch} onValueChange={setBranch}>
@@ -260,7 +277,17 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                       </SelectContent>
                     </Select>
                   </div>
-                  {/* Department */}
+                  {/* Address — right */}
+                  <div>
+                    <label className="text-sm font-medium text-slate-600 mb-1.5 block">Address *</label>
+                    <Select value={address} onValueChange={setAddress}>
+                      <SelectTrigger className="h-10 w-full"><SelectValue placeholder="Select address" /></SelectTrigger>
+                      <SelectContent>
+                        {addressOptions.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {/* Department — left */}
                   <div>
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Department *</label>
                     <Select value={department} onValueChange={setDepartment}>
@@ -270,17 +297,17 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                       </SelectContent>
                     </Select>
                   </div>
-                  {/* Employee ID */}
+                  {/* Employee ID — right */}
                   <div>
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Employee ID *</label>
                     <Input type="text" value={employeeId} onChange={(e) => setEmployeeId(e.target.value.toUpperCase())} placeholder="Enter your employee ID" className="h-10 uppercase" autoCapitalize="characters" />
                   </div>
-                  {/* Email */}
+                  {/* Email — full width */}
                   <div className="sm:col-span-2">
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Email Address *</label>
                     <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" className="h-10" autoComplete="email" />
                   </div>
-                  {/* Password */}
+                  {/* Password — left */}
                   <div>
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Password *</label>
                     <div className="relative">
@@ -290,7 +317,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                       </button>
                     </div>
                   </div>
-                  {/* Confirm Password */}
+                  {/* Confirm Password — right */}
                   <div>
                     <label className="text-sm font-medium text-slate-600 mb-1.5 block">Confirm Password *</label>
                     <Input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm your password" className="h-10" autoComplete="new-password" />
