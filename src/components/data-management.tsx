@@ -198,7 +198,10 @@ export default function DataManagement() {
     setBusy("delete-all");
     setDeleteDialogOpen(false);
     try {
-      const res = await fetch("/api/data/delete-all", { method: "DELETE" });
+      const res = await fetch("/api/data/delete-all", {
+        method: "DELETE",
+        headers: { "x-confirm-delete": "yes" },
+      });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Delete failed");

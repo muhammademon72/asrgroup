@@ -19,9 +19,16 @@ else
 fi
 
 echo "🗄️  同步构建产物中的数据库结构..."
+# SAFEGUARD: `bun run db:push` no longer passes --accept-data-loss (see
+# package.json). If Prisma detects a schema change that would require data
+# loss, db push will REFUSE (instead of silently destroying data). We make
+# the call non-fatal here so such a refusal does not break the build — the
+# packaged DB keeps its existing schema, and no data is ever wiped without
+# explicit operator action.
 (
     cd "$PROJECT_DIR"
-    DATABASE_URL="file:$TARGET_DB_PATH" bun run db:push
+    DATABASE_URL="file:$TARGET_DB_PATH" bun run db:push \
+        || echo "⚠️  db:push refused (would need data loss) — keeping packaged DB schema as-is, no data wiped"
 )
 
 if [ ! -f "$TARGET_DB_PATH" ]; then
