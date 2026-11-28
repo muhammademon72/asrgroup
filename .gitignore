@@ -24,6 +24,20 @@ node_modules
 .DS_Store
 *.pem
 
+# local SQLite database files
+# IMPORTANT: the live database must NEVER be committed to git. When db/custom.db
+# was tracked, every `git pull`/redeploy overwrote the live DB with the stale
+# committed snapshot, which is what caused "data resets on every app update".
+# Keep the DB on the server's disk only; use the cloud (Turso) DB for backups.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-journal
+db/*.db
+db/*.db-*
+
 # debug
 npm-debug.log*
 yarn-debug.log*
