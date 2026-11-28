@@ -42,6 +42,7 @@ interface User {
   employeeId: string;
   department: string;
   branch: string;
+  address: string;
   role: string;
   status: string;
   createdAt: string;
@@ -72,6 +73,18 @@ const BRANCHES = [
   "Rajshahi Branch",
   "Khulna Branch",
 ];
+const ADDRESSES = [
+  "Dhaka",
+  "Chittagong",
+  "Sylhet",
+  "Rajshahi",
+  "Khulna",
+  "Barishal",
+  "Rangpur",
+  "Mymensingh",
+  "Gazipur",
+  "Narayanganj",
+];
 
 const emptyUser = (): User => ({
   id: "",
@@ -82,6 +95,7 @@ const emptyUser = (): User => ({
   employeeId: "",
   department: "",
   branch: "",
+  address: "",
   role: "User",
   status: "Active",
   createdAt: "",
@@ -101,17 +115,19 @@ export default function UserManagement() {
   const [editId, setEditId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<User>(emptyUser());
 
-  // Dropdown options loaded from DB (admin-managed via Department / Branch tabs).
+  // Dropdown options loaded from DB (admin-managed via Department / Branch / Address tabs).
   // Fall back to hardcoded defaults only when the DB has no options yet.
   const [departmentOptions, setDepartmentOptions] = useState<string[]>(DEPARTMENTS);
   const [branchOptions, setBranchOptions] = useState<string[]>(BRANCHES);
+  const [addressOptions, setAddressOptions] = useState<string[]>(ADDRESSES);
 
   useEffect(() => {
     const loadOptions = async () => {
       try {
-        const [deptRes, branchRes] = await Promise.all([
+        const [deptRes, branchRes, addressRes] = await Promise.all([
           fetch("/api/dropdown-options?type=department"),
           fetch("/api/dropdown-options?type=branch"),
+          fetch("/api/dropdown-options?type=address"),
         ]);
         if (deptRes.ok) {
           const depts: { id: string; value: string }[] = await deptRes.json();
@@ -120,6 +136,10 @@ export default function UserManagement() {
         if (branchRes.ok) {
           const branches: { id: string; value: string }[] = await branchRes.json();
           if (Array.isArray(branches) && branches.length > 0) setBranchOptions(branches.map((b) => b.value));
+        }
+        if (addressRes.ok) {
+          const addresses: { id: string; value: string }[] = await addressRes.json();
+          if (Array.isArray(addresses) && addresses.length > 0) setAddressOptions(addresses.map((a) => a.value));
         }
       } catch { /* keep hardcoded defaults */ }
     };
@@ -150,6 +170,7 @@ export default function UserManagement() {
         employeeId: u.employeeId || "",
         department: u.department || "",
         branch: u.branch || "",
+        address: u.address || "",
         role: u.role || "User",
         status: u.status || "Active",
       }));
@@ -212,6 +233,7 @@ export default function UserManagement() {
         employeeId: u.employeeId || "",
         department: u.department || "",
         branch: u.branch || "",
+        address: u.address || "",
         role: u.role || "User",
         status: u.status || "Active",
         createdAt: "",
@@ -260,6 +282,7 @@ export default function UserManagement() {
               employeeId: u.employeeId,
               department: u.department,
               branch: u.branch,
+              address: u.address,
               role: u.role,
               status: u.status,
             }),
@@ -512,6 +535,21 @@ export default function UserManagement() {
                     </Select>
                   ) : (
                     <p className="mt-1 text-sm text-slate-800">{currentUser.branch || "—"}</p>
+                  )}
+                </div>
+
+                {/* Address */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Address</label>
+                  {isEditing ? (
+                    <Select value={currentUser.address} onValueChange={(val) => setCurrentUser({ ...currentUser, address: val })}>
+                      <SelectTrigger className="mt-1"><SelectValue placeholder="Select address" /></SelectTrigger>
+                      <SelectContent>
+                        {addressOptions.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-800">{currentUser.address || "—"}</p>
                   )}
                 </div>
 

@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
         employeeId: body.employeeId || "",
         department: body.department || "",
         branch: body.branch || "",
+        address: body.address || "",
         role: body.role || "User",
         status: body.status || "Active",
       },

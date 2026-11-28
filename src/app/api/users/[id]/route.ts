@@ -34,6 +34,7 @@ export async function PUT(
         employeeId: body.employeeId,
         department: body.department,
         branch: body.branch,
+        address: body.address,
         role: body.role,
         status: body.status,
         ...(body.password ? { password: body.password } : {}),
