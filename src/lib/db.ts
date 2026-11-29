@@ -7,10 +7,17 @@ import { PrismaLibSql } from '@prisma/adapter-libsql'
 // pm2, custom process manager, etc.). dotenv never overrides variables that are
 // already set by the platform, so this is safe in every environment and never
 // changes behavior where env vars are already provided (e.g. Vercel, next dev).
-// This is what makes the app reliably use the persistent Turso cloud database
-// in production instead of silently falling back to a local SQLite file.
-loadEnv({ path: '.env.local' })
-loadEnv({ path: '.env' })
+//
+// Try several candidate locations: the standalone runtime's cwd can vary
+// (.next/standalone/, a parent dir, or .next/standalone/.next/server/), and the
+// env files are bundled into .next/standalone/ by scripts/copy-env-to-standalone.js.
+// dotenv silently skips missing files, and the first file that sets a var wins.
+const envCandidates = [
+  '.env.local', '.env',
+  '../.env.local', '../.env',
+  '../../.env.local', '../../.env',
+]
+for (const p of envCandidates) loadEnv({ path: p })
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
