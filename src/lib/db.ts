@@ -26,10 +26,40 @@ const globalForPrisma = globalThis as unknown as {
 function createPrismaClient() {
   const tursoUrl = process.env.TURSO_DATABASE_URL
   const tursoToken = process.env.TURSO_AUTH_TOKEN
+  const isProduction = process.env.NODE_ENV === 'production'
+  const isTursoUrl = !!tursoUrl && (
+    tursoUrl.startsWith('libsql://') ||
+    tursoUrl.startsWith('http://') ||
+    tursoUrl.startsWith('https://')
+  )
+
+  // ──────────────────────────────────────────────────────────────────────
+  // PERMANENT DATA-SAFETY GUARD (the fix for "data auto-deletes").
+  //
+  // Local SQLite writes to the container's ephemeral filesystem. Every
+  // serverless host (Alibaba FC, Vercel, Lambda, …) wipes that filesystem on
+  // instance recycle — which silently deletes ALL data and then crashes the
+  // app on the next cold start (the exact 500-on-every-route failure we saw).
+  //
+  // So in production we REFUSE to start without a cloud (Turso) database,
+  // rather than silently run on storage that will lose data. Fail loud, never
+  // fail silent: a crashed deploy with a clear log message is always better
+  // than a "working" deploy that quietly drops the database overnight.
+  // ──────────────────────────────────────────────────────────────────────
+  if (isProduction && !isTursoUrl) {
+    const msg =
+      '[db] FATAL: production started without TURSO_DATABASE_URL. ' +
+      'Refusing to fall back to local SQLite — serverless filesystems are ' +
+      'ephemeral and would silently delete all data on instance recycle. ' +
+      'Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN as environment variables ' +
+      'on the hosting platform (Alibaba FC console → function → environment ' +
+      'variables), then redeploy.'
+    console.error(msg)
+    throw new Error(msg)
+  }
 
   try {
-    // Use Turso/libSQL if URL is a libsql/http/https connection
-    if (tursoUrl && (tursoUrl.startsWith('libsql://') || tursoUrl.startsWith('http://') || tursoUrl.startsWith('https://'))) {
+    if (isTursoUrl) {
       console.log('[db] Connecting to Turso cloud database:', tursoUrl)
       const adapter = new PrismaLibSql({
         url: tursoUrl,
@@ -38,11 +68,10 @@ function createPrismaClient() {
       return new PrismaClient({ adapter })
     }
 
-    // Fallback: local SQLite via libsql file adapter (Prisma v7 always requires an adapter)
+    // Dev-only fallback: local SQLite file on disk (safe — your laptop's
+    // filesystem is persistent, unlike a serverless container's).
     const dbUrl = process.env.DATABASE_URL || 'file:./dev.db'
-    console.warn('[db] WARNING: TURSO_DATABASE_URL not set — falling back to local SQLite:', dbUrl,
-      '\n    This is OK for local dev but NOT for production (ephemeral storage loses the file).',
-      '\n    Set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN as environment variables on the hosting platform.')
+    console.warn('[db] (dev) TURSO_DATABASE_URL not set — using local SQLite:', dbUrl)
     const adapter = new PrismaLibSql({ url: dbUrl })
     return new PrismaClient({ adapter })
   } catch (err) {
