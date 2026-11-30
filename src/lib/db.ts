@@ -27,19 +27,28 @@ function createPrismaClient() {
   const tursoUrl = process.env.TURSO_DATABASE_URL
   const tursoToken = process.env.TURSO_AUTH_TOKEN
 
-  // Use Turso/libSQL if URL is a libsql/http/https connection
-  if (tursoUrl && (tursoUrl.startsWith('libsql://') || tursoUrl.startsWith('http://') || tursoUrl.startsWith('https://'))) {
-    const adapter = new PrismaLibSql({
-      url: tursoUrl,
-      authToken: tursoToken || undefined,
-    })
-    return new PrismaClient({ adapter })
-  }
+  try {
+    // Use Turso/libSQL if URL is a libsql/http/https connection
+    if (tursoUrl && (tursoUrl.startsWith('libsql://') || tursoUrl.startsWith('http://') || tursoUrl.startsWith('https://'))) {
+      console.log('[db] Connecting to Turso cloud database:', tursoUrl)
+      const adapter = new PrismaLibSql({
+        url: tursoUrl,
+        authToken: tursoToken || undefined,
+      })
+      return new PrismaClient({ adapter })
+    }
 
-  // Fallback: local SQLite via libsql file adapter (Prisma v7 always requires an adapter)
-  const dbUrl = process.env.DATABASE_URL || 'file:./dev.db'
-  const adapter = new PrismaLibSql({ url: dbUrl })
-  return new PrismaClient({ adapter })
+    // Fallback: local SQLite via libsql file adapter (Prisma v7 always requires an adapter)
+    const dbUrl = process.env.DATABASE_URL || 'file:./dev.db'
+    console.warn('[db] WARNING: TURSO_DATABASE_URL not set — falling back to local SQLite:', dbUrl,
+      '\n    This is OK for local dev but NOT for production (ephemeral storage loses the file).',
+      '\n    Set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN as environment variables on the hosting platform.')
+    const adapter = new PrismaLibSql({ url: dbUrl })
+    return new PrismaClient({ adapter })
+  } catch (err) {
+    console.error('[db] FAILED to create Prisma client:', err)
+    throw err
+  }
 }
 
 export const db = globalForPrisma.prisma ?? createPrismaClient()
